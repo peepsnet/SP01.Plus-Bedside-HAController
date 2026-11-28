@@ -64,13 +64,13 @@ small{color:#9aa}
   <div id="thprops" style="display:none">
    <label>Typical settings <small>(fills in unit, limits and step; you can still change them)</small></label>
    <select id="tpreset"><option value="">Choose...</option>
-    <option value="F1">Fahrenheit, home: 60 to 85, step 1</option>
-    <option value="F2">Fahrenheit, wide: 50 to 90, step 1</option>
-    <option value="F3">Fahrenheit, half degrees: 60 to 85, step 0.5</option>
-    <option value="C1">Celsius, home: 16 to 28, step 0.5</option>
-    <option value="C2">Celsius, wide: 10 to 30, step 0.5</option>
+    <option value="F1">Fahrenheit, home: 60 to 85, whole degrees</option>
+    <option value="F2">Fahrenheit, wide: 50 to 90, whole degrees</option>
+    <option value="F3">Fahrenheit, home: 60 to 85, half degrees</option>
+    <option value="C1">Celsius, home: 16 to 28, half degrees</option>
+    <option value="C2">Celsius, wide: 10 to 30, half degrees</option>
     <option value="D">Clear (use the thermostat's own limits)</option></select>
-   <label>Step per tap <small id="stepnote">(blank = the thermostat's own step, else 0.5; 1 for Fahrenheit)</small></label><input id="step" type="number" step="0.1" min="0.1">
+   <label><input id="thalf" type="checkbox" style="width:auto"> Half-degree steps <small>(unticked: each tap changes the set point by 1 degree)</small></label>
    <label>Unit <small>(blank = degree sign; write &deg;F for Fahrenheit)</small></label><input id="tunit" placeholder="&deg;F or &deg;C" autocomplete="off">
    <label>Lowest / highest set point <small id="limnote">(blank = from the thermostat)</small></label>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><input id="tmin" type="number" placeholder="min"><input id="tmax" type="number" placeholder="max"></div>
@@ -316,7 +316,7 @@ function mergeLinked(l){l.pages.forEach(p=>{const bs=p.buttons;
 function showProps(){
  const b=sel!=null?L.pages[pi].buttons[sel]:null;$('props').style.display=b?'block':'none';if(!b)return;
  const sl=b.type=='slider',cam=b.type=='camera',th=b.type=='thermostat',val=b.type=='value';$('btnprops').style.display=(sl||th||val)?'none':'block';$('thprops').style.display=th?'block':'none';$('valprops').style.display=val?'block':'none';
- for(const [id,key] of EXTRA)$(id).value=b[key]!==undefined?b[key]:'';if(val)$('bar').checked=!!b.bar;if(th)thermoNotes(b);$('slprops').style.display=sl?'block':'none';
+ for(const [id,key] of EXTRA)$(id).value=b[key]!==undefined?b[key]:'';if(val)$('bar').checked=!!b.bar;if(th){thermoNotes(b);$('thalf').checked=!!b.half_step}$('slprops').style.display=sl?'block':'none';
  $('camprops').style.display=cam?'block':'none';if(cam)$('fullbright').checked=!!b.full_brightness;$('actwrap').style.display=cam?'none':'block';$('slwrap').style.display=cam?'none':'block';
  for(const k of FIELDS)$(k).value=b[k]!==undefined?b[k]:(k=='color'?'#4A90E2':'');
  cellInfo(b);
@@ -331,19 +331,19 @@ for(const k of FIELDS)$(k).oninput=()=>{
  if(b.type=='button'){if(k=='entity_id')updateSliderBox(b)}
  if(k=='color'){draw();return}};
 // Fields of the thermostat and value tiles: [input id, layout key]. Blank removes the key (the default applies).
-const EXTRA=[['step','step'],['tunit','unit'],['tmin','min'],['tmax','max'],['vattr','attr'],['subtitle','subtitle'],['sub_entity','sub_entity'],['sub_attr','sub_attr'],['vunit','unit'],['decimals','decimals'],['vmin','min'],['vmax','max'],['vaction','action'],['action_entity','action_entity']];
+const EXTRA=[['tunit','unit'],['tmin','min'],['tmax','max'],['vattr','attr'],['subtitle','subtitle'],['sub_entity','sub_entity'],['sub_attr','sub_attr'],['vunit','unit'],['decimals','decimals'],['vmin','min'],['vmax','max'],['vaction','action'],['action_entity','action_entity']];
 for(const [id,key] of EXTRA)$(id).oninput=()=>{const b=L.pages[pi].buttons[sel];if(!b)return;const v=$(id).value;
  if(v==='')delete b[key];else b[key]=$(id).type=='number'?+v:v;draw()};
 // Typical thermostat settings: [unit, min, max, step]. US thermostats use Fahrenheit in whole degrees (about 50 to 90).
-const TPRESET={F1:['°F',60,85,1],F2:['°F',50,90,1],F3:['°F',60,85,0.5],C1:['°C',16,28,0.5],C2:['°C',10,30,0.5]};
+const TPRESET={F1:['°F',60,85,0],F2:['°F',50,90,0],F3:['°F',60,85,1],C1:['°C',16,28,1],C2:['°C',10,30,1]};
 const isF=u=>/f/i.test(u||'');
 $('tpreset').onchange=()=>{const b=L.pages[pi].buttons[sel];if(!b)return;const k=$('tpreset').value,t=TPRESET[k];
- if(t){b.unit=t[0];b.min=t[1];b.max=t[2];b.step=t[3]}else if(k=='D'){delete b.unit;delete b.min;delete b.max;delete b.step}
+ if(t){b.unit=t[0];b.min=t[1];b.max=t[2];if(t[3])b.half_step=true;else delete b.half_step;delete b.step}else if(k=='D'){delete b.unit;delete b.min;delete b.max;delete b.step;delete b.half_step}
  $('tpreset').value='';showProps();draw()};
 function thermoNotes(b){const f=isF(b.unit);
- $('stepnote').textContent=f?'(blank = the thermostat\'s own step, else 1 for Fahrenheit)':'(blank = the thermostat\'s own step, else 0.5)';
  $('limnote').textContent=f?'(blank = from the thermostat, else 50 to 90)':'(blank = from the thermostat, else 7 to 35)';
- $('tmin').placeholder=f?'50':'7';$('tmax').placeholder=f?'90':'35';$('step').placeholder=f?'1':'0.5'}
+ $('tmin').placeholder=f?'50':'7';$('tmax').placeholder=f?'90':'35'}
+$('thalf').onchange=()=>{const b=L.pages[pi].buttons[sel];if(!b)return;delete b.step;if($('thalf').checked)b.half_step=true;else delete b.half_step}
 $('bar').onchange=()=>{const b=L.pages[pi].buttons[sel];if(!b)return;if($('bar').checked)b.bar=true;else delete b.bar;draw()};
 $('addth').onclick=()=>addW({type:'thermostat',label:'Thermostat',x:20,y:20,w:160,h:100,color:'#4A90E2'});
 $('addval').onclick=()=>addW({type:'value',label:'Title',x:20,y:20,w:140,h:80,color:'#4CAF50'});

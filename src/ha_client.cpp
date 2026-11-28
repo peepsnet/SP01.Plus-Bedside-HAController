@@ -45,6 +45,8 @@ static void sendJson(JsonDocument& d) {
 }
 
 static uint32_t subId = 0;  // current subscribe_entities subscription (0 = none on this connection)
+static uint32_t lastSub = 0;
+static constexpr uint32_t RESYNC_MS = 2 * 60000;  // safety net: re-subscribe (which sends every state again) this often
 
 static void subscribe() {
   if (!authed || wanted.empty()) return;
@@ -56,6 +58,7 @@ static void subscribe() {
     sendJson(u);
   }
   JsonDocument d;
+  lastSub = millis();
   subId = ++msgId;
   d["id"] = subId;
   d["type"] = "subscribe_entities";
@@ -167,9 +170,16 @@ static void handleLevels(const String& entity, JsonObject a, const String& state
   }
 }
 
-static void deliver(const char* entity, JsonObject o) {
+// change: this is an update to an entity we already know. HA then sends only what changed, so "s" (the state) is missing when
+// only attributes changed (a thermostat's set point or current temperature, a light's brightness, a cover's position...).
+// Those updates used to be dropped. An empty state tells the UI "state unchanged".
+static void deliver(const char* entity, JsonObject o, bool change) {
   const char* s = o["s"];
-  if (!s || !stateCb) return;
+  if (!stateCb) return;
+  if (!s) {
+    if (!change || !o["a"].is<JsonObject>()) return;
+    s = "";
+  }
   HaLevels lv;
   handleLevels(entity, o["a"].as<JsonObject>(), s, lv);
   stateCb(entity, s, lv, o["a"].as<JsonObjectConst>());
@@ -210,9 +220,9 @@ static void handleMessage(const char* payload, size_t len) {
       return;
     }
     // Initial snapshot: {"a": {entity: {"s": state, "a": {attributes}}}}
-    for (JsonPair kv : ev["a"].as<JsonObject>()) deliver(kv.key().c_str(), kv.value().as<JsonObject>());
+    for (JsonPair kv : ev["a"].as<JsonObject>()) deliver(kv.key().c_str(), kv.value().as<JsonObject>(), false);
     // Changes: {"c": {entity: {"+": {"s": newState, "a": {changed attributes}}}}}
-    for (JsonPair kv : ev["c"].as<JsonObject>()) deliver(kv.key().c_str(), kv.value()["+"].as<JsonObject>());
+    for (JsonPair kv : ev["c"].as<JsonObject>()) deliver(kv.key().c_str(), kv.value()["+"].as<JsonObject>(), true);
   }
 }
 
@@ -257,6 +267,7 @@ void haLoop() {
   uint32_t now = millis();
   // A picker load that lost its connection or its reply must not block later loads: give it up so the next request restarts it.
   if (loadingEntities && (!authed || now - pickReqAt > 20000)) loadingEntities = false;
+  if (authed && subId && now - lastSub > RESYNC_MS) subscribe();  // replaces the subscription and refreshes every state
   if (!authed && now - connectStart > AUTH_TIMEOUT_MS) {
     // This endpoint did not come up: try the other one if configured, else retry the same one.
     int other = endpoint == 0 ? 1 : 0;
