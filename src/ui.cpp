@@ -33,7 +33,8 @@ struct Widget {
   String subEntity, subAttr, subText, uText;  // value tile: subtitle source; thermostat/value: unit override
   bool hasU = false;        // "unit" is set in the layout (may be empty) and replaces the one HA reports
   int decimals = -1;        // value tile: digits after the point, -1 = automatic
-  float vmin = 0, vmax = 100, step = 0.5f, tmin = NAN, tmax = NAN;
+  float vmin = 0, vmax = 100, step = 0, tmin = NAN, tmax = NAN;
+  bool half = false;        // thermostat: half-degree steps instead of whole degrees
   int pw = 0, ph = 0, vIdx = 0, sIdx = 0, ctrlH = 0, cbw = 0, topH = 0;  // tile size and chosen font indexes
   float target = NAN;       // thermostat: set point shown while taps are being collected
   bool pending = false;
@@ -536,13 +537,11 @@ static void thermoTap(lv_event_t* e) {
   if (it == known.end()) return;
   float base = isnan(w->target) || !(w->pending || (int32_t)(w->holdUntil - millis()) > 0) ? it->second.lv.temperature : w->target;
   if (isnan(base)) return;
-  float step = w->step;
+  const bool fahr = w->hasU && (w->uText.indexOf("F") >= 0 || w->uText.indexOf("f") >= 0);
+  float step = w->step > 0 ? w->step : (w->half ? 0.5f : 1.0f);  // whole degrees unless half-degree steps are ticked
   float lo = w->tmin, hi = w->tmax;
   float v;
-  auto a = it->second.attrs.find("target_temp_step");
-  if (step <= 0 && a != it->second.attrs.end() && parseNum(a->second, v)) step = v;
-  const bool fahr = w->hasU && (w->uText.indexOf("F") >= 0 || w->uText.indexOf("f") >= 0);
-  if (step <= 0) step = fahr ? 1.0f : 0.5f;
+  auto a = it->second.attrs.end();
   if (isnan(lo) && (a = it->second.attrs.find("min_temp")) != it->second.attrs.end() && parseNum(a->second, v)) lo = v;
   if (isnan(hi) && (a = it->second.attrs.find("max_temp")) != it->second.attrs.end() && parseNum(a->second, v)) hi = v;
   if (isnan(lo)) lo = fahr ? 50.0f : 7.0f;  // typical limits when the thermostat reports none
@@ -969,6 +968,7 @@ bool uiBuild(const String& layoutJson) {
       w->vmin = b["min"] | 0.0f;
       w->vmax = b["max"] | 100.0f;
       w->step = b["step"] | 0.0f;
+      w->half = b["half_step"] | false;
       if (w->thermo) {
         if (b["min"].is<float>()) w->tmin = b["min"].as<float>();
         if (b["max"].is<float>()) w->tmax = b["max"].as<float>();
@@ -1022,10 +1022,12 @@ void uiSetState(const String& entityId, const String& state, const HaLevels& lv,
   static const char* ON_STATES[] = {"on", "open", "opening", "playing", "unlocked", "home", "heat", "cool",
                                     "heat_cool", "auto", "dry", "fan_only"};
   EntityInfo& e = known[entityId];
-  e.on = false;
-  for (auto* o : ON_STATES) if (state == o) e.on = true;
-  e.unavailable = (state == "unavailable");
-  e.state = state;
+  if (state.length()) {  // an empty state means "unchanged": the update carries attributes only
+    e.on = false;
+    for (auto* o : ON_STATES) if (state == o) e.on = true;
+    e.unavailable = (state == "unavailable");
+    e.state = state;
+  }
   // Keep short scalar attributes (value and thermostat tiles read them); an update may carry only the changed ones.
   for (JsonPairConst kv : attrs) {
     if (e.attrs.size() >= 24 && e.attrs.find(kv.key().c_str()) == e.attrs.end()) continue;
