@@ -3,6 +3,7 @@
 #include <LittleFS.h>
 #include <WiFi.h>
 #include "config.h"
+#include "ambient.h"
 #include "ha_client.h"
 #include "improv.h"
 #include "menu.h"
@@ -95,6 +96,7 @@ void setup() {
   uiInit([](const String& entity, const String& action) { haCallAction(entity, action); },
          [](const String& entity, const String& attr, float v) { haCallSlider(entity, attr, v); });
   menuInit();
+  ambientBegin();
   if (!uiBuild(layoutRead(cfgPortrait()))) uiBuild(DEFAULT_LAYOUT);
 
   startWifi();
@@ -130,6 +132,7 @@ static void logMemory() {
 
 void loop() {
   uiTick();
+  ambientTick();
   logMemory();
   updateStatusIcons();
   webLoop();

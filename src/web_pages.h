@@ -393,6 +393,16 @@ a{color:#7ab}</style></head><body>
 <h4>Screen brightness range (used by the swipe-down slider)</h4>
 <label>Minimum % (5 to 90)</label><input name="bright_min" type="number" min="5" max="90" value="10">
 <label>Maximum % (at least 10 above minimum, up to 100)</label><input name="bright_max" type="number" min="15" max="100" value="100">
+<h4>Automatic brightness (ambient light sensor, optional)</h4>
+<label><input type="checkbox" name="amb_on" style="width:auto"> Set the screen brightness from a light sensor on an ADC pin</label>
+<label>Sensor GPIO <small>(10 = header pin IO10, ADC1; pins 11 to 20 are ADC2 and do not work reliably with Wi-Fi)</small></label><input name="amb_pin" type="number" min="1" max="48" value="10">
+<label>Percentage points above the ambient level <small>(-50 to 100; brightness = ambient + this, kept inside the limits above)</small></label><input name="amb_offset" type="number" min="-50" max="100" value="20">
+<label>Raw reading in the dark <small>(0 to 4095)</small></label><input name="amb_dark" type="number" min="0" max="4095" value="0">
+<label>Raw reading in bright light <small>(a photoresistor divider that falls with light: put the larger number in "dark")</small></label><input name="amb_bright" type="number" min="0" max="4095" value="4095">
+<div id="amblive" style="margin:8px 0;padding:6px;background:#23262a;border-radius:6px"><small>Sensor reading: loading...</small></div>
+<button type="button" id="ambdark">Use the current reading as "dark"</button>
+<button type="button" id="ambbright">Use the current reading as "bright"</button>
+<small>Cover the sensor (or switch the light off) and press "dark", then point it at normal daylight or switch the lights on and press "bright", then Save. If the sensor is off or not usable, the manual brightness (swipe down from the top) is used. With the sensor on, that slider sets the offset above the ambient level instead.</small>
 <label>Long-lived access token (leave blank to keep)</label><input name="ha_token" type="password">
 <button type="submit" style="margin-top:14px;background:#2d7a3e">Save &amp; restart</button>
 </form><div id="msg"></div>
@@ -448,6 +458,12 @@ $('freset').onclick=async()=>{
  try{await api('/api/factory-reset',{})}catch(e){}
  $('mmsg').textContent='Erased. The device is restarting into setup mode: join Wi-Fi "Bedside-Setup" and open http://192.168.4.1/settings. The new web password is on the device screen under the gear, About.'};
 const f=document.getElementById('f');
+let ambRaw=-1;
+async function ambPoll(){try{const j=await (await fetch('/api/ambient')).json();ambRaw=j.raw;
+ $('amblive').firstChild.textContent=!j.enabled?'Sensor is switched off (tick the box, Save, and wait for the restart).':!j.active?'Sensor enabled but no reading: check the pin number (it must be an ADC pin).':'Sensor reading: raw '+j.raw+' of 4095 = ambient '+j.pct+' %, wanted brightness '+j.target+' %, screen now '+j.brightness+' %'}catch(e){}}
+setInterval(ambPoll,1500);ambPoll();
+$('ambdark').onclick=()=>{if(ambRaw>=0)f.elements['amb_dark'].value=ambRaw};
+$('ambbright').onclick=()=>{if(ambRaw>=0)f.elements['amb_bright'].value=ambRaw};
 fetch('/api/config').then(r=>r.json()).then(j=>{for(const k in j){const e=f.elements[k];if(!e)continue;if(e.type=='checkbox')e.checked=j[k];else e.value=j[k]}});
 f.onsubmit=async e=>{e.preventDefault();const o={};for(const el of f.elements){if(!el.name)continue;o[el.name]=el.type=='checkbox'?el.checked:(el.type=='number'||el.name=='rotation')?+el.value:el.value}
  const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});

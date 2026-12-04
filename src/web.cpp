@@ -9,6 +9,8 @@
 #include <WebServer.h>
 #include "version.h"
 #include "ha_client.h"
+#include "ambient.h"
+#include "ui.h"
 
 static WebServer server(80);
 static std::function<bool(const String&)> layoutCb;
@@ -67,6 +69,11 @@ void webBegin(std::function<bool(const String&)> onLayout) {
     d["ha_ext_tls"] = cfg.haExtTls;
     d["bright_min"] = cfg.brightMinPct;
     d["bright_max"] = cfg.brightMaxPct;
+    d["amb_on"] = cfg.ambientOn;
+    d["amb_pin"] = cfg.ambientPin;
+    d["amb_offset"] = cfg.ambientOffset;
+    d["amb_dark"] = cfg.ambientDark;
+    d["amb_bright"] = cfg.ambientBright;
     d["rotation"] = cfg.rotation;
     d["version"] = FW_VERSION;
     String out;
@@ -90,6 +97,11 @@ void webBegin(std::function<bool(const String&)> onLayout) {
     cfg.haExtTls = d["ha_ext_tls"] | cfg.haExtTls;
     cfg.brightMinPct = d["bright_min"] | cfg.brightMinPct;
     cfg.brightMaxPct = d["bright_max"] | cfg.brightMaxPct;
+    cfg.ambientOn = d["amb_on"] | cfg.ambientOn;
+    cfg.ambientPin = d["amb_pin"] | cfg.ambientPin;
+    cfg.ambientOffset = d["amb_offset"] | cfg.ambientOffset;
+    cfg.ambientDark = d["amb_dark"] | cfg.ambientDark;
+    cfg.ambientBright = d["amb_bright"] | cfg.ambientBright;
     cfg.rotation = constrain((int)(d["rotation"] | cfg.rotation), 0, 3);
     configClampBrightness();  // enforce sane limits server-side as well
     String tok = d["ha_token"] | "";
@@ -101,6 +113,20 @@ void webBegin(std::function<bool(const String&)> onLayout) {
     server.send(200, "text/plain", "ok");
     delay(500);
     ESP.restart();
+  });
+  // Live ambient light readout for the Settings page (to calibrate dark and bright and to check the wiring).
+  server.on("/api/ambient", HTTP_GET, [] {
+    AUTH();
+    JsonDocument d;
+    d["enabled"] = cfg.ambientOn;
+    d["active"] = ambientActive();
+    d["raw"] = ambientRaw();
+    d["pct"] = ambientPct();
+    d["target"] = ambientTarget();
+    d["brightness"] = uiBacklightPct();
+    String out;
+    serializeJson(d, out);
+    server.send(200, "application/json", out);
   });
   // ---- Wi-Fi networks. Saved passwords are write-only: they are never returned to the browser. ----
   server.on("/api/wifi", HTTP_GET, [] {
