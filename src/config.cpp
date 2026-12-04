@@ -62,6 +62,10 @@ void configClampBrightness() {
   cfg.brightMinPct = constrain(cfg.brightMinPct, 5, 90);
   cfg.brightMaxPct = constrain(cfg.brightMaxPct, cfg.brightMinPct + 10, 100);
   cfg.brightnessPct = constrain(cfg.brightnessPct, cfg.brightMinPct, cfg.brightMaxPct);
+  cfg.ambientPin = constrain(cfg.ambientPin, 0, 48);
+  cfg.ambientOffset = constrain(cfg.ambientOffset, -50, 100);
+  cfg.ambientDark = constrain(cfg.ambientDark, 0, 4095);
+  cfg.ambientBright = constrain(cfg.ambientBright, 0, 4095);
 }
 
 bool configLoad() {
@@ -90,6 +94,11 @@ bool configLoad() {
   cfg.brightMinPct = d["bright_min"] | 10;
   cfg.brightMaxPct = d["bright_max"] | 100;
   cfg.brightnessPct = d["brightness"] | 80;
+  cfg.ambientOn = d["amb_on"] | false;
+  cfg.ambientPin = d["amb_pin"] | 10;
+  cfg.ambientOffset = d["amb_offset"] | 20;
+  cfg.ambientDark = d["amb_dark"] | 0;
+  cfg.ambientBright = d["amb_bright"] | 4095;
   configClampBrightness();
   return true;
 }
@@ -115,6 +124,11 @@ bool configSave() {
   d["bright_min"] = cfg.brightMinPct;
   d["bright_max"] = cfg.brightMaxPct;
   d["brightness"] = cfg.brightnessPct;
+  d["amb_on"] = cfg.ambientOn;
+  d["amb_pin"] = cfg.ambientPin;
+  d["amb_offset"] = cfg.ambientOffset;
+  d["amb_dark"] = cfg.ambientDark;
+  d["amb_bright"] = cfg.ambientBright;
   File f = LittleFS.open("/config.json", "w");
   if (!f) return false;
   serializeJson(d, f);

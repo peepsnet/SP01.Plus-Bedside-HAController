@@ -18,6 +18,12 @@ struct Config {
   int brightMinPct = 10;
   int brightMaxPct = 100;
   int brightnessPct = 80;  // last chosen value
+  // Optional ambient light sensor (see ambient.h): brightness = ambient level + offset, between the limits above.
+  bool ambientOn = false;
+  int ambientPin = 10;       // GPIO of the sensor (ADC1: GPIO 1 to 10 work with Wi-Fi; the free header pin IO10 is one of them)
+  int ambientOffset = 20;    // percentage points above the ambient level (-50..100)
+  int ambientDark = 0;       // raw ADC reading in the dark (0..4095)
+  int ambientBright = 4095;  // raw ADC reading in bright light; dark > bright is fine for photoresistors
   // Screen rotation in 90 degree steps clockwise from the default landscape: 0, 1 (90 cw), 2 (180), 3 (90 ccw).
   int rotation = 0;
   String adminPass;    // HTTP basic-auth password for the web UI (user: admin). Generated on first boot.

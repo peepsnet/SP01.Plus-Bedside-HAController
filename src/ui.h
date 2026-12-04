@@ -36,6 +36,12 @@ void uiProgressFail(const char* title, const String& why);
 void uiSetBrightnessPct(int pct, bool save);
 // Temporarily drives the backlight to 100 % (on=true) or back to the saved brightness (on=false). Not saved.
 void uiSetFullBrightness(bool on);
+// Backlight in percent as it is right now (manual or ambient-driven), without saving anything. uiApplyBacklight is used by the
+// ambient light sensor (ambient.cpp); it is ignored while the camera forces full brightness. uiBacklightLocked is true while
+// the quick brightness panel or the camera view decides the brightness.
+void uiApplyBacklight(int pct);
+int uiBacklightPct();
+bool uiBacklightLocked();
 // Implemented in menu.cpp: true while the Settings overlay is showing (swipe gestures are ignored then).
 bool menuIsOpen();
 

@@ -112,6 +112,29 @@ Add a **camera button** in the layout editor (`type: "camera"`). Give it either 
 - Saved passwords are never returned by the API (only a `has_pass` flag); a blank password on edit keeps the old one. Old single `wifi_ssid/wifi_pass` configs migrate automatically.
 - *Untested on hardware.* Scans block briefly, so the UI may pause for a moment.
 
+## Automatic brightness with an ambient light sensor (optional)
+
+With a light sensor on an ADC pin the screen brightness follows the room: **brightness = ambient level + offset** (percentage points, default +20), always kept between the minimum and maximum brightness on the Settings page. Readings are averaged (about 1 s), the backlight moves in small steps and ignores changes under 2 points, so it does not flicker. If the sensor is switched off or the pin is not an ADC pin, the manual brightness is used as before. With the sensor on, the swipe-down brightness slider sets the offset instead (the panel says "auto"). The camera view's full-brightness option still wins while the camera is open. *Untested on hardware.*
+
+**Suggested sensor: TEMT6000 breakout** (Adafruit 2748, SparkFun SEN-08688 or the cheap clones; about 3 to 8 USD). It is an analog phototransistor with a built-in load resistor, responds like the human eye (so it ignores infrared), needs no code beyond an ADC read and runs at 3.3 V. A bare solar (photovoltaic) cell is not recommended: its voltage is tiny and non-linear in room light. Alternatives: a photoresistor (LDR) with a 10 k resistor as a divider (works, set dark/bright the other way round, see below), or a BH1750 (I2C lux sensor, better accuracy, but needs extra code).
+
+**Wiring (3 wires):**
+
+```
+ TEMT6000 breakout                WT32-SC01 Plus extension header
+ +-----------------+
+ |  V / VCC / +    |------------>  3V3   (3.3 V only, never 5 V)
+ |  G / GND / -    |------------>  GND
+ |  S / OUT / SIG  |------------>  IO10  (GPIO 10, ADC1 channel 9)
+ +-----------------+
+```
+
+- GPIO 10 is one of the six free extension-header pins of the SC01 Plus (IO10 to IO14 and IO21) and the only one on ADC1, which keeps working while Wi-Fi is on; IO11 to IO14 are ADC2 and read unreliably with Wi-Fi. The firmware default is therefore 10 (`amb_pin`). Pin assignments are from the board's published pinout ([espboards.dev](https://www.espboards.dev/esp32/wt32-sc01-plus/)); check the pin names printed next to the header on your board and use a pin that is not already used by something you added.
+- Mount the sensor facing the room, **not** the screen: light from the display itself raises the reading and makes the brightness chase itself (the offset can compensate for a little of it). A small hole in the bezel or the back cover next to the display works.
+- Indoor light is low on the sensor's scale (a lit room is roughly 10 to 30 % of the 0 to 3 V range), so calibrate.
+
+**Setup:** Settings page, section *Automatic brightness*: tick the box, set the GPIO (10) and the offset, Save (the device restarts). The page shows the live reading. Cover the sensor and press *Use the current reading as "dark"*, then light the room normally and press *Use the current reading as "bright"*, then Save again. For a photoresistor divider that reads *lower* in light, simply put the larger number in "dark" and the smaller in "bright": the scale is inverted automatically. Settings are stored as `amb_on`, `amb_pin`, `amb_offset`, `amb_dark`, `amb_bright` in `/config.json`.
+
 ## Touchscreen gestures and brightness
 
 - **Swipe down from the top edge** to open the brightness panel (like an Android quick panel). Drag the slider; the change is applied live and saved when you let go. The panel closes after 6 s idle, when you tap outside it, or when you swipe up.

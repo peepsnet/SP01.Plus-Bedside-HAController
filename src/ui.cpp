@@ -3,6 +3,7 @@
 #include "config.h"
 #include "camera.h"
 #include "menu.h"
+#include "ambient.h"
 #include "fan_icon.h"
 #include <ArduinoJson.h>
 #include <lvgl.h>
@@ -200,20 +201,35 @@ static lv_obj_t* brightSlider;
 static lv_obj_t* brightLabel;
 static lv_timer_t* brightTimer;
 
+static int curBacklight = 80;   // what the backlight is set to (manual or ambient-driven)
+static bool fullBrightOn = false;
+
 void uiSetBrightnessPct(int pct, bool save) {
   pct = constrain(pct, cfg.brightMinPct, cfg.brightMaxPct);
-  tft.setBrightness((uint8_t)(pct * 255 / 100));
+  curBacklight = pct;
+  if (!fullBrightOn) tft.setBrightness((uint8_t)(pct * 255 / 100));
   cfg.brightnessPct = pct;
   if (save) configSave();
 }
 
-void uiSetFullBrightness(bool on) { tft.setBrightness(on ? 255 : (uint8_t)(cfg.brightnessPct * 255 / 100)); }
+void uiApplyBacklight(int pct) {  // ambient sensor: changes the backlight, not the saved manual value
+  pct = constrain(pct, cfg.brightMinPct, cfg.brightMaxPct);
+  curBacklight = pct;
+  if (!fullBrightOn) tft.setBrightness((uint8_t)(pct * 255 / 100));
+}
+int uiBacklightPct() { return curBacklight; }
+bool uiBacklightLocked() { return brightOpen || fullBrightOn; }
+
+void uiSetFullBrightness(bool on) {
+  fullBrightOn = on;
+  tft.setBrightness(on ? 255 : (uint8_t)(curBacklight * 255 / 100));
+}
 
 static void showBrightness(bool open) {
   brightOpen = open;
   if (open) {
-    lv_slider_set_value(brightSlider, cfg.brightnessPct, LV_ANIM_OFF);
-    String t = String("Brightness  ") + cfg.brightnessPct + "%";
+    lv_slider_set_value(brightSlider, curBacklight, LV_ANIM_OFF);
+    String t = String("Brightness  ") + curBacklight + (ambientActive() ? "%  (auto)" : "%");
     lv_label_set_text(brightLabel, t.c_str());
     lv_obj_remove_flag(brightScrim, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(brightPanel, LV_OBJ_FLAG_HIDDEN);
@@ -260,12 +276,17 @@ static void buildBrightnessPanel() {
   lv_slider_set_range(brightSlider, cfg.brightMinPct, cfg.brightMaxPct);
   lv_obj_set_style_pad_all(brightSlider, 10, LV_PART_KNOB);
   lv_obj_add_event_cb(brightSlider, [](lv_event_t*) { sliderHeld = true; }, LV_EVENT_PRESSED, nullptr);
-  lv_obj_add_event_cb(brightSlider, [](lv_event_t*) { sliderHeld = false; uiSetBrightnessPct(lv_slider_get_value(brightSlider), true); },
-                      LV_EVENT_RELEASED, nullptr);
+  lv_obj_add_event_cb(brightSlider, [](lv_event_t*) {
+    sliderHeld = false;
+    int v = lv_slider_get_value(brightSlider);
+    if (ambientActive()) { uiApplyBacklight(v); ambientSetBrightness(v); }  // auto mode: the slider sets the offset above ambient
+    else uiSetBrightnessPct(v, true);
+  }, LV_EVENT_RELEASED, nullptr);
   lv_obj_add_event_cb(brightSlider, [](lv_event_t*) {
     int v = lv_slider_get_value(brightSlider);
-    uiSetBrightnessPct(v, false);  // live preview; saved on release
-    String t = String("Brightness  ") + v + "%";
+    if (ambientActive()) uiApplyBacklight(v);
+    else uiSetBrightnessPct(v, false);  // live preview; saved on release
+    String t = String("Brightness  ") + v + (ambientActive() ? "%  (auto)" : "%");
     lv_label_set_text(brightLabel, t.c_str());
     lv_timer_reset(brightTimer);
   }, LV_EVENT_VALUE_CHANGED, nullptr);
