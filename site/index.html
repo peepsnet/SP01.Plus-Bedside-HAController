@@ -8,6 +8,7 @@ a{color:#7ab}code{background:#23262a;padding:1px 5px;border-radius:4px}
 esp-web-install-button button{font-size:18px;padding:12px 22px;border-radius:8px;border:0;background:#2d7a3e;color:#fff;cursor:pointer}
 </style></head><body>
 <h1>SC01 Plus Bedside Controller</h1>
+<p id="ver" style="margin:-8px 0 14px;color:#9aa3ab"></p>
 <p>Install the firmware on a WT32-SC01 Plus straight from your browser (Chrome or Edge on desktop; Web Serial is required).</p>
 <ol>
 <li>Plug the board into this computer with a USB data cable.</li>
@@ -24,4 +25,7 @@ esp-web-install-button button{font-size:18px;padding:12px 22px;border-radius:8px
 <a href="https://github.com/peepsnet/SP01.Plus-Bedside-HAController/releases">All releases</a> &middot;
 <a href="https://github.com/peepsnet/SP01.Plus-Bedside-HAController">Source and README</a></small></p>
 <p><small>Untested on hardware: if the board does not show up as a serial port, hold BOOT while plugging it in.</small></p>
+<script>
+fetch("manifest.json",{cache:"no-store"}).then(r=>r.json()).then(m=>{document.getElementById("ver").textContent="Latest firmware: v"+m.version}).catch(()=>{});
+</script>
 </body></html>
