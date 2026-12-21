@@ -11,6 +11,11 @@ a{color:#7ab}
 #wrap{display:flex;flex-wrap:wrap;gap:16px}
 #canvas{position:relative;flex:none;overflow:hidden;background-color:#101214;border:1px solid #444;touch-action:none;
  background-image:linear-gradient(#2a2e33 1px,transparent 1px),linear-gradient(90deg,#2a2e33 1px,transparent 1px);background-size:30px 30px}
+#cwrap{display:grid;grid-template-columns:22px auto;grid-template-rows:18px auto}
+#collab,#rowlab{position:relative;color:#9aa;font-size:11px;user-select:none}
+#collab span,#rowlab span{position:absolute;text-align:center;box-sizing:border-box}
+#collab span{top:2px}
+#rowlab span{right:4px}
 .b span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .b.sl span.ent{color:#9aa}
 .b{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -33,7 +38,7 @@ small{color:#9aa}
  <div style="margin-top:6px">Screen rotation: <select id="rot" style="width:auto"><option value="0">0 (landscape)</option><option value="1">90 clockwise (portrait)</option><option value="2">180 (landscape upside down)</option><option value="3">90 counter-clockwise (portrait)</option></select> <button id="rotgo" style="width:auto;display:inline-block;margin:0 0 0 6px">Rotate screen &amp; restart</button> <small>The layout selector above only chooses which layout you are editing, it does not turn the screen.</small></div></div>
 <div id="tabs"></div>
 <div id="wrap">
-<div><div id="canvas"></div><small id="areanote"></small></div>
+<div><div id="cwrap"><div></div><div id="collab"></div><div id="rowlab"></div><div id="canvas"></div></div><small id="areanote"></small></div>
 <div id="form">
  <button id="add">+ Add button</button><button id="addsl">+ Add slider</button><button id="addcam">+ Add camera button</button><button id="addth">+ Add thermostat</button><button id="addval">+ Add value tile</button>
  <div id="props" style="display:none">
@@ -121,6 +126,11 @@ ACTIONS.forEach(a=>$('action').add(new Option(a[1],a[0])));
 function fit(){
  S=Math.max(0.4,Math.min(SMAX,(document.documentElement.clientWidth-26)/W));
  const c=$('canvas');c.style.width=W*S+'px';c.style.height=H*S+'px';c.style.backgroundSize=G*S+'px '+G*S+'px';
+ // Number the grid: columns across the top, rows down the left (each label sits in the middle of its cell).
+ const cl=$('collab'),rl=$('rowlab');cl.style.height='18px';cl.style.width=W*S+'px';rl.style.width='22px';rl.style.height=H*S+'px';
+ cl.innerHTML='';rl.innerHTML='';
+ for(let i=0;i<W/G;i++){const e=document.createElement('span');e.textContent=i+1;e.style.left=i*G*S+'px';e.style.width=G*S+'px';cl.appendChild(e)}
+ for(let i=0;i<H/G;i++){const e=document.createElement('span');e.textContent=i+1;e.style.top=(i*G*S+G*S/2-7)+'px';rl.appendChild(e)}
  $('areanote').textContent='Preview of the device screen area: '+W+' x '+H+' px = '+W/G+' x '+H/G+' cells';
 }
 let rzT;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{fit();if(L.pages.length)draw()},120)});
