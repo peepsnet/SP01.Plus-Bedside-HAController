@@ -433,6 +433,29 @@ static String titleText(String s) {  // "heat_cool" -> "Heat Cool"
   }
   return s;
 }
+// Calendar entities report start_time / end_time as local "YYYY-MM-DD HH:MM:SS" (or just a date for all-day events).
+// Show those as "Tue 23 Dec, 7:00 AM". Anything else is returned unchanged (ok = false).
+static String fmtDateTime(const String& s, bool& ok) {
+  ok = false;
+  const int n = s.length();
+  if (n < 10 || s[4] != '-' || s[7] != '-') return s;
+  int y = s.substring(0, 4).toInt(), mo = s.substring(5, 7).toInt(), d = s.substring(8, 10).toInt();
+  if (y < 2000 || mo < 1 || mo > 12 || d < 1 || d > 31) return s;
+  static const int T[12] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+  int yy = mo < 3 ? y - 1 : y;
+  int dow = (yy + yy / 4 - yy / 100 + yy / 400 + T[mo - 1] + d) % 7;  // 0 = Sunday
+  static const char* DN[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  static const char* MN[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  String out = String(DN[dow]) + " " + String(d) + " " + MN[mo - 1];
+  if (n >= 16 && (s[10] == ' ' || s[10] == 'T') && s[13] == ':') {
+    int h = s.substring(11, 13).toInt(), mi = s.substring(14, 16).toInt();
+    char buf[16];
+    snprintf(buf, sizeof buf, ", %d:%02d %s", h % 12 == 0 ? 12 : h % 12, mi, h < 12 ? "AM" : "PM");
+    out += buf;
+  }
+  ok = true;
+  return out;
+}
 static String joinUnit(const String& num, const String& unit) {
   if (!unit.length()) return num;
   const bool tight = unit == "%" || unit.startsWith("\xC2\xB0");
@@ -463,7 +486,11 @@ static String shownText(const String& ent, const String& attr, int decimals, boo
   bool isNum = false;
   if (numOut) *numOut = NAN;
   if (!readSource(ent, attr, raw, num, isNum, unit)) return "--";
-  if (!isNum) return prettyText(raw);
+  if (!isNum) {
+    bool dt;
+    String f = fmtDateTime(raw, dt);
+    return dt ? f : prettyText(raw);
+  }
   if (numOut) *numOut = num;
   return joinUnit(fmtNum(num, decimals), hasU ? uOver : unit);
 }
