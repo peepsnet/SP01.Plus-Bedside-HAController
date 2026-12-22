@@ -424,6 +424,15 @@ static String prettyText(String s) {  // "charging_complete" -> "Charging comple
   if (s.length()) s.setCharAt(0, toupper(s[0]));
   return s;
 }
+static String titleText(String s) {  // "heat_cool" -> "Heat Cool"
+  s.replace('_', ' ');
+  bool start = true;
+  for (unsigned i = 0; i < s.length(); i++) {
+    if (s[i] == ' ') start = true;
+    else if (start) { s.setCharAt(i, toupper(s[i])); start = false; }
+  }
+  return s;
+}
 static String joinUnit(const String& num, const String& unit) {
   if (!unit.length()) return num;
   const bool tight = unit == "%" || unit.startsWith("\xC2\xB0");
@@ -509,8 +518,8 @@ static void refreshThermo(Widget& w) {
     auto act = e.attrs.find("hvac_action");
     String action = act == e.attrs.end() ? String("") : act->second;
     if (e.state == "off") status = "Off";
-    else if (action.length()) status = prettyText(action);
-    else status = prettyText(e.state);
+    else if (action.length()) status = titleText(action);
+    else status = titleText(e.state);
     if (action == "heating") accent = 0xFF8A3D;
     else if (action == "cooling") accent = 0x4FA8FF;
   }

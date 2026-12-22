@@ -401,7 +401,7 @@ a{color:#7ab}</style></head><body>
 <label>Rotate the display (restarts; portrait has its own layout)</label>
 <select name="rotation"><option value="0">0 (landscape, default)</option><option value="1">90 clockwise (portrait)</option><option value="2">180 (landscape upside down)</option><option value="3">90 counter-clockwise (portrait)</option></select>
 <h4>Screen brightness range (used by the swipe-down slider)</h4>
-<label>Minimum % (5 to 90)</label><input name="bright_min" type="number" min="5" max="90" value="10">
+<label>Minimum % (2 to 90)</label><input name="bright_min" type="number" min="2" max="90" value="2">
 <label>Maximum % (at least 10 above minimum, up to 100)</label><input name="bright_max" type="number" min="15" max="100" value="100">
 <h4>Automatic brightness (ambient light sensor, optional)</h4>
 <label><input type="checkbox" name="amb_on" style="width:auto"> Set the screen brightness from a light sensor on an ADC pin</label>

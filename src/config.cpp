@@ -59,7 +59,7 @@ const char* DEFAULT_LAYOUT = R"JSON({
 })JSON";
 
 void configClampBrightness() {
-  cfg.brightMinPct = constrain(cfg.brightMinPct, 5, 90);
+  cfg.brightMinPct = constrain(cfg.brightMinPct, 2, 90);
   cfg.brightMaxPct = constrain(cfg.brightMaxPct, cfg.brightMinPct + 10, 100);
   cfg.brightnessPct = constrain(cfg.brightnessPct, cfg.brightMinPct, cfg.brightMaxPct);
   cfg.ambientPin = constrain(cfg.ambientPin, 0, 48);
@@ -91,7 +91,7 @@ bool configLoad() {
   cfg.hostname = d["hostname"] | "bedside";
   cfg.adminPass = d["admin_pass"] | "";
   cfg.rotation = constrain((int)(d["rotation"] | 0), 0, 3);
-  cfg.brightMinPct = d["bright_min"] | 10;
+  cfg.brightMinPct = d["bright_min"] | 2;
   cfg.brightMaxPct = d["bright_max"] | 100;
   cfg.brightnessPct = d["brightness"] | 80;
   cfg.ambientOn = d["amb_on"] | false;
