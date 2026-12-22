@@ -138,7 +138,7 @@ With a light sensor on an ADC pin the screen brightness follows the room: **brig
 ## Touchscreen gestures and brightness
 
 - **Swipe down from the top edge** to open the brightness panel (like an Android quick panel). Drag the slider; the change is applied live and saved when you let go. The panel closes after 6 s idle, when you tap outside it, or when you swipe up.
-- The slider only covers the **minimum and maximum brightness** set on the Settings page (limits: minimum 5 to 90 %, maximum at least 10 points above the minimum and up to 100 %), so the screen can never be turned fully dark.
+- The slider only covers the **minimum and maximum brightness** set on the Settings page (limits: minimum 2 to 90 %, maximum at least 10 points above the minimum and up to 100 %), so the screen can never be turned fully dark.
 - **Swipe left or right** to change page. Swipes that start on a slider are ignored, and a swipe never triggers the button it ends on. *All gesture thresholds are guesses, untested on the real touch panel.*
 
 ## Layout editor sizes
