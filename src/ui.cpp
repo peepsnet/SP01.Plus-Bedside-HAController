@@ -1,3 +1,5 @@
+#include <WiFi.h>
+#include <time.h>
 #include "ui.h"
 #include "display.h"
 #include "config.h"
@@ -433,6 +435,54 @@ static String titleText(String s) {  // "heat_cool" -> "Heat Cool"
   }
   return s;
 }
+// Calendar entities report start_time / end_time as local "YYYY-MM-DD HH:MM:SS" (or just a date for all-day events).
+// Shown as "Today at 2:30 PM", "Tomorrow at 2 PM", "Monday at 11 AM", or "Mon 28 Dec at 11 AM" when further away.
+// Anything else is returned unchanged (ok = false). Today's date comes from NTP (time zone: New York, same as Home Assistant).
+static long daysFromCivil(int y, int m, int d) {
+  y -= m <= 2;
+  long era = (y >= 0 ? y : y - 399) / 400;
+  long yoe = y - era * 400;
+  long doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + doe - 719468;
+}
+static String fmtDateTime(const String& s, bool& ok) {
+  ok = false;
+  const int n = s.length();
+  if (n < 10 || s[4] != '-' || s[7] != '-') return s;
+  int y = s.substring(0, 4).toInt(), mo = s.substring(5, 7).toInt(), d = s.substring(8, 10).toInt();
+  if (y < 2000 || mo < 1 || mo > 12 || d < 1 || d > 31) return s;
+  static bool ntpStarted = false;
+  if (!ntpStarted && WiFi.status() == WL_CONNECTED) {
+    configTzTime("EST5EDT,M3.2.0,M11.1.0", "pool.ntp.org", "time.google.com");
+    ntpStarted = true;
+  }
+  static const char* DN[7] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+  static const char* MN[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  const long evDay = daysFromCivil(y, mo, d);
+  const int dow = (int)(((evDay + 4) % 7 + 7) % 7);  // 1970-01-01 was a Thursday; 0 = Sunday
+  long diff = -1000;
+  time_t now = time(nullptr);
+  if (now > 1700000000) {
+    struct tm lt;
+    localtime_r(&now, &lt);
+    diff = evDay - daysFromCivil(lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday);
+  }
+  String out;
+  if (diff == 0) out = "Today";
+  else if (diff == 1) out = "Tomorrow";
+  else if (diff >= 2 && diff <= 6) out = DN[dow];
+  else out = String(String(DN[dow]).substring(0, 3)) + " " + String(d) + " " + MN[mo - 1];
+  if (n >= 16 && (s[10] == ' ' || s[10] == 'T') && s[13] == ':') {
+    int h = s.substring(11, 13).toInt(), mi = s.substring(14, 16).toInt();
+    char buf[24];
+    if (mi) snprintf(buf, sizeof buf, " at %d:%02d %s", h % 12 == 0 ? 12 : h % 12, mi, h < 12 ? "AM" : "PM");
+    else snprintf(buf, sizeof buf, " at %d %s", h % 12 == 0 ? 12 : h % 12, h < 12 ? "AM" : "PM");
+    out += buf;
+  }
+  ok = true;
+  return out;
+}
 static String joinUnit(const String& num, const String& unit) {
   if (!unit.length()) return num;
   const bool tight = unit == "%" || unit.startsWith("\xC2\xB0");
@@ -463,7 +513,11 @@ static String shownText(const String& ent, const String& attr, int decimals, boo
   bool isNum = false;
   if (numOut) *numOut = NAN;
   if (!readSource(ent, attr, raw, num, isNum, unit)) return "--";
-  if (!isNum) return prettyText(raw);
+  if (!isNum) {
+    bool dt;
+    String f = fmtDateTime(raw, dt);
+    return dt ? f : prettyText(raw);
+  }
   if (numOut) *numOut = num;
   return joinUnit(fmtNum(num, decimals), hasU ? uOver : unit);
 }
