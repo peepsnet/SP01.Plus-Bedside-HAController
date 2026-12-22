@@ -15,7 +15,7 @@ struct Config {
   String haToken;      // long-lived access token
   String hostname = "bedside";
   // Screen brightness in percent. The quick-panel slider only offers min..max, so the screen can never go fully dark.
-  int brightMinPct = 10;
+  int brightMinPct = 2;
   int brightMaxPct = 100;
   int brightnessPct = 80;  // last chosen value
   // Optional ambient light sensor (see ambient.h): brightness = ambient level + offset, between the limits above.
@@ -46,7 +46,7 @@ bool wifiRemove(const String& ssid);
 bool wifiMove(const String& ssid, int delta);  // -1 = higher priority, +1 = lower
 
 
-// Keeps brightness limits sane: min 5..90 %, max at least min+10 and at most 100 %, current value inside them.
+// Keeps brightness limits sane: min 2..90 %, max at least min+10 and at most 100 %, current value inside them.
 void configClampBrightness();
 bool configLoad();
 bool configSave();
