@@ -364,7 +364,12 @@ void haCallSlider(const String& entityId, const String& attr, float v) {
     data["volume_level"] = v / 100.0f;
     callService("media_player", "volume_set", entityId, &data);
   } else if (domain == "climate") {
-    data["temperature"] = v;
+    if (attr.startsWith("range=")) {  // heat_cool thermostat: v is the low end, attr carries the width
+      data["target_temp_low"] = v;
+      data["target_temp_high"] = v + attr.substring(6).toFloat();
+    } else {
+      data["temperature"] = v;
+    }
     callService("climate", "set_temperature", entityId, &data);
   } else if (domain == "number" || domain == "input_number") {
     data["value"] = v;

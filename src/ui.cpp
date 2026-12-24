@@ -556,6 +556,37 @@ static void refreshValue(Widget& w) {
   }
 }
 
+// Range thermostats (heat_cool with temperature = null, target_temp_low/high set): true with the two ends.
+static bool thermoRange(const EntityInfo& e, float& lo, float& hi) {
+  float v;
+  auto a = e.attrs.find("temperature");
+  if (a != e.attrs.end() && parseNum(a->second, v)) return false;
+  auto l = e.attrs.find("target_temp_low"), h = e.attrs.find("target_temp_high");
+  if (l == e.attrs.end() || h == e.attrs.end()) return false;
+  return parseNum(l->second, lo) && parseNum(h->second, hi);
+}
+
+// Set point of a climate entity. Many thermostats (Nest, ecobee, Honeywell...) report "temperature" as null and use
+// target_temp_low / target_temp_high instead (heat_cool / auto modes), so fall back to those by mode.
+static float thermoSetPoint(const EntityInfo& e) {
+  float v;
+  auto get = [&](const char* k) {
+    auto a = e.attrs.find(k);
+    return a != e.attrs.end() && parseNum(a->second, v);
+  };
+  if (get("temperature")) return v;
+  float lo = NAN, hi = NAN;
+  if (get("target_temp_low")) lo = v;
+  if (get("target_temp_high")) hi = v;
+  auto act = e.attrs.find("hvac_action");
+  const bool cooling = (act != e.attrs.end() && act->second == "cooling") || e.state == "cool";
+  if (!isnan(lo) && !isnan(hi)) return cooling ? hi : lo;
+  if (!isnan(lo)) return lo;
+  if (!isnan(hi)) return hi;
+  if (get("target_temperature")) return v;
+  return e.lv.temperature;
+}
+
 static void refreshThermo(Widget& w) {
   auto it = known.find(w.entity);
   const bool ok = it != known.end() && it->second.state != "unavailable" && it->second.state != "unknown";
@@ -568,7 +599,7 @@ static void refreshThermo(Widget& w) {
     auto a = e.attrs.find("current_temperature");
     float cv;
     if (a != e.attrs.end() && parseNum(a->second, cv)) cur = joinUnit(fmtNum(cv, -1), unit);
-    setV = e.lv.temperature;
+    setV = thermoSetPoint(e);
     auto act = e.attrs.find("hvac_action");
     String action = act == e.attrs.end() ? String("") : act->second;
     if (e.state == "off") status = "Off";
@@ -579,6 +610,13 @@ static void refreshThermo(Widget& w) {
   }
   if (!isnan(w.target) && (w.pending || (int32_t)(w.holdUntil - millis()) > 0)) setV = w.target;
   if (!isnan(setV)) set = joinUnit(fmtNum(setV, -1), unit);
+  if (ok) {  // range thermostat: show "68 - 74"
+    float rl, rh;
+    if (thermoRange(it->second, rl, rh)) {
+      if (!isnan(w.target) && (w.pending || (int32_t)(w.holdUntil - millis()) > 0)) { rh = w.target + (rh - rl); rl = w.target; }
+      set = fmtNum(rl, -1) + " - " + joinUnit(fmtNum(rh, -1), unit);
+    }
+  }
   const bool top = w.topH >= 30;
   // top line: title and status
   String line = w.label;
@@ -619,7 +657,10 @@ static void thermoTap(lv_event_t* e) {
   const int dir = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_target_obj(e));
   auto it = known.find(w->entity);
   if (it == known.end()) return;
-  float base = isnan(w->target) || !(w->pending || (int32_t)(w->holdUntil - millis()) > 0) ? it->second.lv.temperature : w->target;
+  float rl = NAN, rh = NAN;
+  const bool range = thermoRange(it->second, rl, rh);
+  const float width = range ? rh - rl : 0;
+  float base = isnan(w->target) || !(w->pending || (int32_t)(w->holdUntil - millis()) > 0) ? (range ? rl : thermoSetPoint(it->second)) : w->target;
   if (isnan(base)) return;
   const bool fahr = w->hasU && (w->uText.indexOf("F") >= 0 || w->uText.indexOf("f") >= 0);
   float step = w->step > 0 ? w->step : (w->half ? 0.5f : 1.0f);  // whole degrees unless half-degree steps are ticked
@@ -632,7 +673,8 @@ static void thermoTap(lv_event_t* e) {
   if (isnan(hi)) hi = fahr ? 90.0f : 35.0f;
   float t = roundf((base + dir * step) / step) * step;
   if (!isnan(lo) && t < lo) t = lo;
-  if (!isnan(hi) && t > hi) t = hi;
+  if (!isnan(hi) && t > hi - width) t = hi - width;  // in range mode the whole range moves together
+  if (!isnan(lo) && t < lo) t = lo;
   w->target = t;
   w->pending = true;
   w->lastTap = millis();
@@ -1180,7 +1222,11 @@ void uiTick() {
     if (w->thermo && w->pending && millis() - w->lastTap > 700) {
       w->pending = false;
       w->holdUntil = millis() + 2500;
-      if (slideHandler) slideHandler(w->entity, "", w->target);
+      float rl, rh;
+      auto kn = known.find(w->entity);
+      if (kn != known.end() && thermoRange(kn->second, rl, rh) && slideHandler) {
+        slideHandler(w->entity, String("range=") + String(rh - rl, 2), w->target);  // low end; width in the attr
+      } else if (slideHandler) slideHandler(w->entity, "", w->target);
     }
   lv_timer_handler();
 }
