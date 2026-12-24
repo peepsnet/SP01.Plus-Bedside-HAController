@@ -556,6 +556,27 @@ static void refreshValue(Widget& w) {
   }
 }
 
+// Set point of a climate entity. Many thermostats (Nest, ecobee, Honeywell...) report "temperature" as null and use
+// target_temp_low / target_temp_high instead (heat_cool / auto modes), so fall back to those by mode.
+static float thermoSetPoint(const EntityInfo& e) {
+  float v;
+  auto get = [&](const char* k) {
+    auto a = e.attrs.find(k);
+    return a != e.attrs.end() && parseNum(a->second, v);
+  };
+  if (get("temperature")) return v;
+  float lo = NAN, hi = NAN;
+  if (get("target_temp_low")) lo = v;
+  if (get("target_temp_high")) hi = v;
+  auto act = e.attrs.find("hvac_action");
+  const bool cooling = (act != e.attrs.end() && act->second == "cooling") || e.state == "cool";
+  if (!isnan(lo) && !isnan(hi)) return cooling ? hi : lo;
+  if (!isnan(lo)) return lo;
+  if (!isnan(hi)) return hi;
+  if (get("target_temperature")) return v;
+  return e.lv.temperature;
+}
+
 static void refreshThermo(Widget& w) {
   auto it = known.find(w.entity);
   const bool ok = it != known.end() && it->second.state != "unavailable" && it->second.state != "unknown";
@@ -568,7 +589,7 @@ static void refreshThermo(Widget& w) {
     auto a = e.attrs.find("current_temperature");
     float cv;
     if (a != e.attrs.end() && parseNum(a->second, cv)) cur = joinUnit(fmtNum(cv, -1), unit);
-    setV = e.lv.temperature;
+    setV = thermoSetPoint(e);
     auto act = e.attrs.find("hvac_action");
     String action = act == e.attrs.end() ? String("") : act->second;
     if (e.state == "off") status = "Off";
@@ -619,7 +640,7 @@ static void thermoTap(lv_event_t* e) {
   const int dir = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_target_obj(e));
   auto it = known.find(w->entity);
   if (it == known.end()) return;
-  float base = isnan(w->target) || !(w->pending || (int32_t)(w->holdUntil - millis()) > 0) ? it->second.lv.temperature : w->target;
+  float base = isnan(w->target) || !(w->pending || (int32_t)(w->holdUntil - millis()) > 0) ? thermoSetPoint(it->second) : w->target;
   if (isnan(base)) return;
   const bool fahr = w->hasU && (w->uText.indexOf("F") >= 0 || w->uText.indexOf("f") >= 0);
   float step = w->step > 0 ? w->step : (w->half ? 0.5f : 1.0f);  // whole degrees unless half-degree steps are ticked
